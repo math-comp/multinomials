@@ -45,7 +45,7 @@ Reserved Notation "<< k >>" (format "<< k >>").
 Reserved Notation "g @_ k"
   (at level 3, k at level 2, left associativity, format "g @_ k").
 Reserved Notation "c %:MP" (format "c %:MP").
-Reserved Notation "''X_{1..' n '}'".
+Reserved Notation "''X_{1..' n '}'" (n at level 2).
 Reserved Notation "'U_(' n )" (format "'U_(' n )").
 Reserved Notation "x ^[ f , g ]" (at level 1, format "x ^[ f , g ]").
 
@@ -278,6 +278,10 @@ End MalgBaseOp.
 
 HB.lock Definition mkmalgU (K : choiceType) (G : nmodType) (k : K) (x : G) :=
   [malg y in [fset k] => x].
+
+(* FIXME *)
+Definition mkmalgU' (K : choiceType) (G : nmodType) (x : G) (k : K) :=
+  mkmalgU k x.
 
 Arguments mcoeff  {K G} x%_monom_scope g%_ring_scope.
 #[warning="-deprecated-reference"]
@@ -934,6 +938,12 @@ Qed.
 HB.instance Definition _ :=
   GRing.isMonoidMorphism.Build R {malg R[K]} (@malgC K R)
     malgC_is_monoid_morphism.
+
+Fact mkmalgU'_is_mmorphism : mmorphism (@mkmalgU' K R 1).
+Proof. by split => // x y; rewrite [RHS]fgmulUU mul1r. Qed.
+
+HB.instance Definition _ :=
+  isMultiplicative.Build _ _ (@mkmalgU' K R 1) mkmalgU'_is_mmorphism.
 
 Lemma mpolyC1E : 1%:MP = 1 :> {malg R[K]}.
 Proof. exact: rmorph1. Qed.
