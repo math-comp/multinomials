@@ -1552,6 +1552,16 @@ Proof. by rewrite cmU eqxx. Qed.
 Lemma cmM i m1 m2 : (m1 * m2)%M i = (m1 i + m2 i)%N.
 Proof. exact/mulcmE. Qed.
 
+Lemma cmX i m n : expmn m n i = (n * m i)%N.
+Proof. by elim: n => [|n IHn]; rewrite ?cm1// expmnS cmM IHn. Qed.
+
+Lemma cm_prod J (r : seq J) (F : J -> cmonom I) i :
+  (\prod_(j <- r) F j)%M i = (\sum_(j <- r) F j i)%N.
+Proof.
+elim: r => [|j r IHr]; first by rewrite !big_nil cm1.
+by rewrite 2!big_cons cmM IHr.
+Qed.
+
 Lemma cmE_eq0 m i : (m i == 0%N) = (i \notin finsupp m).
 Proof. by rewrite memNfinsupp. Qed.
 
@@ -1626,6 +1636,21 @@ Proof. exact: mulm_eq1. Qed.
 Lemma cm1_eq1 i : (U_(i) == 1)%M = false.
 Proof. by rewrite -mdeg_eq0 mdegU. Qed.
 
+Lemma cmonomEw m (d : {fset I}) : finsupp m `<=` d ->
+  m = (\prod_(i <- d) expmn U_(i) (m i))%M.
+Proof.
+move=> le; apply/eqP/cmP => i; rewrite cm_prod.
+case: mdomP=> im; last first.
+  apply/esym/big1_fset => /= j jd _; rewrite [LHS]cmX cmU mulnC.
+  by case: eqP im => // <-; case: mdomP.
+rewrite (big_fsetD1 i) /=; first exact: (fsubsetP le).
+rewrite cmX cmUU muln1 big1_fset; last by rewrite addn0.
+by move=> j /[!inE] /andP[ji jd] _; rewrite cmX mulnC cmU (negbTE ji).
+Qed.
+
+Lemma cmonomE m : m = (\prod_(i <- finsupp m) expmn U_(i) (m i))%M.
+Proof. exact/cmonomEw. Qed.
+
 End CmonomTheory.
 
 (* -------------------------------------------------------------------- *)
@@ -1667,8 +1692,7 @@ Qed.
 #[deprecated(since="multinomials 2.6.0", use=mf1)]
 Lemma mnmwgt1 : mnmwgt 1%M = 0%N. Proof. exact/mf1. Qed.
 
-Lemma mnmwgt_eq0 m : (mnmwgt m == 0%N) = (m == 1%M).
-Proof. exact/mf_eq0. Qed.
+Lemma mnmwgt_eq0 m : (mnmwgt m == 0%N) = (m == 1%M). Proof. exact/mf_eq0. Qed.
 
 End MWeight.
 
