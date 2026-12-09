@@ -51,6 +51,67 @@ Reserved Notation "x ^[ f , g ]" (at level 1, format "x ^[ f , g ]").
 Reserved Notation "'{' 'mmorphism' M '->' S '}'"
   (M at level 98, format "{ 'mmorphism'  M  ->  S }").
 
+(* TODO: merge with the hierarchy of GRing.Scale *)
+HB.mixin Record isNmodScale (V U : nmodType) (scale : V -> U -> U) := {
+  scalerDl' : forall (v : U), {morph scale^~ v : a b / a + b >-> a + b};
+  scalerDr' : right_distributive scale +%R;
+  scale0r' : forall (v : U), scale 0 v = 0;
+  scaler0' : forall (x : V), scale x 0 = 0;
+}.
+
+#[short(type="nmodScale")]
+HB.structure Definition NmodScale (V U : nmodType) :=
+  {scale of isNmodScale V U scale}.
+
+HB.mixin Record NmodScale_isLmodScale
+    (R : pzSemiRingType) (U : nmodType) (scale : R -> U -> U) := {
+  scalerA' : forall (a b : R) (v : U), scale a (scale b v) = scale (a * b) v;
+  scale1r' : forall (v : U), scale 1 v = v;
+}.
+
+#[short(type="lmodScale")]
+HB.structure Definition LmodScale (R : pzSemiRingType) (U : nmodType) :=
+  {scale of @NmodScale R U scale & NmodScale_isLmodScale R U scale }.
+
+HB.mixin Record LmodScale_isLalgScale
+    (R U : pzSemiRingType) (scale : R -> U -> U) :=
+  { scalerAl' : forall (a : R) (u v : U), scale a (u * v) = scale a u * v }.
+
+#[short(type="lalgScale")]
+HB.structure Definition LalgScale (R U : pzSemiRingType) :=
+  {scale of @LmodScale R U scale & LmodScale_isLalgScale R U scale }.
+
+HB.mixin Record LalgScale_isAlgScale
+    (R U : pzSemiRingType) (scale : R -> U -> U) :=
+  { scalerAr' : forall (a : R) (u v : U), scale a (u * v) = u * scale a v }.
+
+#[short(type="algScale")]
+HB.structure Definition AlgScale (R U : pzSemiRingType) :=
+  {scale of @LalgScale R U scale & LalgScale_isAlgScale R U scale}.
+
+Section NmodScale.
+Context (V U : nmodType) (scale : nmodScale V U).
+
+Local Fact nmodScale_is_nmod_morphism (a : V) : nmod_morphism (scale a).
+Proof. split; [exact: scaler0' | exact: scalerDr']. Qed.
+
+#[non_forgetful_inheritance]
+HB.instance Definition _ (a : V) :=
+  Algebra.isNmodMorphism.Build U U (scale a) (nmodScale_is_nmod_morphism a).
+
+Lemma scaler_sumr' (a : V) (I : Type) (r : seq I) (P : pred I) (F : I -> U) :
+  scale a (\sum_(i <- r | P i) F i) = \sum_(i <- r | P i) scale a (F i).
+Proof. exact: raddf_sum. Qed.
+
+Lemma scaler_suml' (u : U) (I : Type) (r : seq I) (P : pred I) (F : I -> V) :
+  scale (\sum_(i <- r | P i) F i) u = \sum_(i <- r | P i) scale (F i) u.
+Proof.
+by elim/big_rec2: _ => [|i _ v _ <-]; [exact: scale0r' | exact: scalerDl'].
+Qed.
+
+End NmodScale.
+(* /TODO *)
+
 (* -------------------------------------------------------------------- *)
 HB.mixin Record Choice_isMonomialDef V & Choice V := {
   one : V;
@@ -1070,123 +1131,111 @@ HB.instance Definition _ (K : conomType) (R : comNzRingType) :=
 (* -------------------------------------------------------------------- *)
 Section MalgMorphism.
 Section Defs.
+Context {K : choiceType} {G S : nmodType}.
+Context (scale : G -> S -> S) (h : K -> S).
 
-Context {K : choiceType} {G : nmodType} {S : pzSemiRingType}.
-Context (f : G -> S) (h : K -> S).
+Definition mmap g := \sum_(k <- msupp g) scale g@_k (h k).
 
-Definition mmap g := \sum_(k <- msupp g) f g@_k * h k.
-
-Lemma mmapE g : mmap g = \sum_(k <- msupp g) f g@_k * h k.
+Lemma mmapE g : mmap g = \sum_(k <- msupp g) scale g@_k (h k).
 Proof. by []. Qed.
 
 End Defs.
 
-Local Notation "g ^[ f , h ]" := (mmap f h g).
+Local Notation "g ^[ scale , h ]" := (mmap scale h g).
 
 Section NmodMorphism.
 
-Context {K : choiceType} {G : nmodType} {S : pzSemiRingType}.
+Context {K : choiceType} {G S : nmodType}.
 
 Lemma mmapEw (d : {fset K}) g : msupp g `<=` d ->
-  forall (f : {additive G -> S}) (h : K -> S),
-  g^[f, h] = \sum_(k <- d) f g@_k * h k.
+  forall (scale : nmodScale G S) (h : K -> S),
+  g^[scale, h] = \sum_(k <- d) scale g@_k (h k).
 Proof.
-move=> le f h; rewrite [LHS](big_fset_incl _ le) => //= x xd /mcoeff_outdom ->.
-by rewrite raddf0 mul0r.
+move=> le scale h.
+rewrite [LHS](big_fset_incl _ le) => //= x xd /mcoeff_outdom ->.
+by rewrite scale0r'.
 Qed.
 
-Lemma mmapU (f : {additive G -> S}) (h : K -> S) (c : G) (m : K) :
-  mmap f h << c *g m >> = f c * h m.
+Context (scale : nmodScale G S) (h : K -> S).
+
+Lemma mmapU (c : G) (m : K) : mmap scale h << c *g m >> = scale c (h m).
 Proof. by rewrite (mmapEw msuppU_le) big_seq_fset1 mcoeffUU. Qed.
 
-Context (f : {additive G -> S}) (h : K -> S).
-
-Fact mmap_is_nmod_morphism : nmod_morphism (mmap f h).
+Fact mmap_is_nmod_morphism : nmod_morphism (mmap scale h).
 Proof.
 split=> [|g1 g2]; first by rewrite /mmap msupp0 big_seq_fset0.
 rewrite (mmapEw (msuppD_le _ _)) (mmapEw (fsubsetUl _ (msupp g2))).
 rewrite (mmapEw (fsubsetUr (msupp g1) _)) -big_split/=.
-by apply/eq_bigr => k _; rewrite 2!raddfD/= mulrDl.
+by apply/eq_bigr => k _; rewrite raddfD/= scalerDl'.
 Qed.
 
-HB.instance Definition _ := GRing.isNmodMorphism.Build {malg G[K]} S (mmap f h)
-  mmap_is_nmod_morphism.
+HB.instance Definition _ :=
+  GRing.isNmodMorphism.Build {malg G[K]} S (mmap scale h) mmap_is_nmod_morphism.
 
-Lemma mmap0     : mmap f h 0 = 0               . Proof. exact: raddf0. Qed.
-Lemma mmapD     : {morph mmap f h: x y / x + y}. Proof. exact: raddfD. Qed.
-Lemma mmapMn  n : {morph mmap f h: x / x *+ n} . Proof. exact: raddfMn. Qed.
+Lemma mmap0 : mmap scale h 0 = 0. Proof. exact: raddf0. Qed.
+Lemma mmapD : {morph mmap scale h: x y / x + y}. Proof. exact: raddfD. Qed.
+Lemma mmapMn n : {morph mmap scale h: x / x *+ n}. Proof. exact: raddfMn. Qed.
 
 End NmodMorphism.
 
 Section ZmodMorphism.
 
-Context {K : choiceType} {G : zmodType} {S : pzRingType}.
-Context (f : {additive G -> S}) (h : K -> S).
+Context {K : choiceType} {G S : zmodType}.
+Context (scale : nmodScale G S) (h : K -> S).
 
-Lemma mmapN     : {morph mmap f h: x / - x}    . Proof. exact: raddfN. Qed.
-Lemma mmapB     : {morph mmap f h: x y / x - y}. Proof. exact: raddfB. Qed.
-Lemma mmapMNn n : {morph mmap f h: x / x *- n} . Proof. exact: raddfMNn. Qed.
+Lemma mmapN : {morph mmap scale h: x / - x}. Proof. exact: raddfN. Qed.
+Lemma mmapB : {morph mmap scale h: x y / x - y}. Proof. exact: raddfB. Qed.
+Lemma mmapMNn n : {morph mmap scale h: x / x *- n}. Proof. exact: raddfMNn. Qed.
 
 End ZmodMorphism.
 
 Section Linear.
 
-Context {K : monomType} {R S : pzSemiRingType}.
-Context (f : {rmorphism R -> S}) (h : K -> S).
+Context {K : monomType} {R : pzSemiRingType} {S : nmodType}.
+Context (scale : lmodScale R S) (h : K -> S).
 
-Lemma mmapZ (c : R) (g : {malg R[K]}) : (c *: g)^[f,h] = f c * g^[f,h].
+Lemma mmapZ (c : R) (g : {malg R[K]}) :
+  (c *: g)^[scale, h] = scale c g^[scale,h].
 Proof.
-rewrite (mmapEw (msuppZ_le _ _)) mmapE big_distrr /=.
-by apply/eq_bigr=> k _; rewrite linearZ rmorphM /= mulrA.
+rewrite (mmapEw (msuppZ_le _ _)) mmapE scaler_sumr'.
+by apply/eq_bigr=> k _; rewrite linearZ/= -scalerA'.
 Qed.
 
-Fact mmap_is_linear : scalable_for (f \; *%R) (mmap f h).
+Fact mmap_is_linear : scalable_for scale (mmap scale h).
 Proof.
-move=> /= c g; rewrite raddf_sum mulr_sumr/=.
-by apply: eq_bigr => i _; rewrite mmapU/= rmorphM mulrA.
+move=> /= c g; rewrite raddf_sum scaler_sumr'/=.
+by apply: eq_bigr => i _; rewrite mmapU scalerA'.
 Qed.
 
 HB.instance Definition _ :=
-  GRing.isScalable.Build R {malg R[K]} S (f \; *%R) (mmap f h) mmap_is_linear.
+  GRing.isScalable.Build R {malg R[K]} S scale (mmap scale h) mmap_is_linear.
 
 End Linear.
 
-Section CommrMonoidMorphism.
+Section MonoidMorphism.
 
 Context {K : monomType} {R S : pzSemiRingType}.
-Context (f : {rmorphism R -> S}) (h : {mmorphism K -> S}).
+Context (scale : algScale R S) (h : {mmorphism K -> S}).
 
 Implicit Types (c : R) (g : {malg R[K]}).
 
-Lemma mmapC c : c%:MP^[f,h] = f c.
-Proof. by rewrite mmapU mmorph1 mulr1. Qed.
+Lemma mmapC c : c%:MP^[scale,h] = scale c 1.
+Proof. by rewrite mmapU mmorph1. Qed.
 
-Lemma mmap1 : 1^[f,h] = 1.
-Proof. by rewrite mmapC rmorph1. Qed.
+Lemma mmap1 : 1^[scale,h] = 1.
+Proof. by rewrite mmapC scale1r'. Qed.
 
-Hypothesis commr_f: forall g m m', GRing.comm (f g@_m) (h m').
-
-Lemma commr_mmap_is_monoid_morphism : monoid_morphism (mmap f h).
+Local Fact mmap_is_monoid_morphism : monoid_morphism (mmap scale h).
 Proof.
-split => [|g1 g2]; first by rewrite mmap1.
-rewrite malgME raddf_sum mulr_suml /=; apply: eq_bigr=> i _.
-rewrite raddf_sum mulr_sumr /=; apply: eq_bigr=> j _.
-by rewrite mmapU /= rmorphM mmorphM -mulrA [X in _*X=_]mulrA commr_f !mulrA.
+split=> [|g1 g2]; first by rewrite mmap1.
+rewrite malgME raddf_sum mulr_suml/=; apply: eq_bigr=> i _.
+rewrite raddf_sum mulr_sumr/=; apply: eq_bigr=> j _.
+by rewrite mmapU/= -scalerA' mmorphM/= scalerAr' scalerAl'.
 Qed.
 
-End CommrMonoidMorphism.
-
-(* -------------------------------------------------------------------- *)
-Section MonoidMorphism.
-
-Context {K : monomType} {R : pzSemiRingType} {S : comPzSemiRingType}.
-Context (f : {rmorphism R -> S}) (h : {mmorphism K -> S}).
-
-Fact mmap_is_monoid_morphism : monoid_morphism (mmap f h).
-Proof. by apply/commr_mmap_is_monoid_morphism=> g m m'; apply/mulrC. Qed.
-
 HB.instance Definition _ :=
-  GRing.isMonoidMorphism.Build {malg R[K]} S (mmap f h) mmap_is_monoid_morphism.
+  GRing.isMonoidMorphism.Build {malg R[K]} S (mmap scale h)
+    mmap_is_monoid_morphism.
 
 End MonoidMorphism.
 End MalgMorphism.
@@ -1310,7 +1359,7 @@ Qed.
 
 Lemma rpred_meval :
   {in monalgOver S, forall g (v : K -> R),
-     (forall x, v x \in S) -> mmap idfun v g \in S}.
+     (forall x, v x \in S) -> mmap GRing.mul v g \in S}.
 Proof.
 move=> g /monalgOverP Sg v Sv; rewrite mmapE rpred_sum //.
 by move=> /= k; rewrite rpredM.
