@@ -53,12 +53,12 @@ Reserved Notation "'{' 'mmorphism' M '->' S '}'"
 
 (* -------------------------------------------------------------------- *)
 HB.mixin Record Choice_isMonomialDef V & Choice V := {
-  one : V;
-  mul : V -> V -> V;
-  mulmA : associative mul;
-  mul1m : left_id one mul;
-  mulm1 : right_id one mul;
-  unitm : forall x y, mul x y = one -> x = one /\ y = one
+  onem : V;
+  mulm : V -> V -> V;
+  mulmA : associative mulm;
+  mul1m : left_id onem mulm;
+  mulm1 : right_id onem mulm;
+  unitm : forall x y, mulm x y = onem -> x = onem /\ y = onem
 }.
 
 #[short(type="monomType")]
@@ -69,12 +69,18 @@ Bind Scope monom_scope with MonomialDef.sort.
 Bind Scope type_scope with monomType.
 
 (* -------------------------------------------------------------------- *)
-Abbreviation mone := one.
-Abbreviation mmul := mul.
+#[deprecated(since="multinomials 2.6.0", use=onem)]
+Abbreviation mone := onem.
+#[deprecated(since="multinomials 2.6.0", use=mulm)]
+Abbreviation mmul := mulm.
+#[deprecated(since="multinomials 2.6.0", use=onem)]
+Abbreviation one := onem.
+#[deprecated(since="multinomials 2.6.0", use=mulm)]
+Abbreviation mul := mulm.
 
-Local Notation "1" := (@mone _) : monom_scope.
-Local Notation "*%M" := (@mmul _) : function_scope.
-Local Notation "x * y" := (mmul x y) : monom_scope.
+Local Notation "1" := (@onem _) : monom_scope.
+Local Notation "*%M" := (@mulm _) : function_scope.
+Local Notation "x * y" := (mulm x y) : monom_scope.
 
 Notation "\prod_ ( i <- r | P ) F" :=
   (\big[*%M/1%M]_(i <- r | P%B) F%M) : monom_scope.
@@ -103,7 +109,7 @@ Notation "\prod_ ( i 'in' A ) F" :=
 
 (* -------------------------------------------------------------------- *)
 HB.mixin Record MonomialDef_isConomialDef V & MonomialDef V := {
-  mulmC : commutative (@mul V)
+  mulmC : commutative (@mulm V)
 }.
 
 #[short(type="conomType")]
@@ -121,16 +127,16 @@ Context (K1 K2 : monomType).
 Let one : K1 * K2 := (1, 1)%M.
 Let mul (m1 m2 : K1 * K2) := (m1.1 * m2.1, m1.2 * m2.2)%M.
 
-Fact mulpA : associative mul.
+Local Fact mulpA : associative mul.
 Proof. by move=> ? ? ?; rewrite /mul !mulmA. Qed.
 
-Fact mul1p : left_id one mul.
+Local Fact mul1p : left_id one mul.
 Proof. by move=> [? ?]; rewrite /mul !mul1m. Qed.
 
-Fact mulp1 : right_id one mul.
+Local Fact mulp1 : right_id one mul.
 Proof. by move=> [? ?]; rewrite /mul !mulm1. Qed.
 
-Fact unitp m1 m2 : mul m1 m2 = one -> m1 = one /\ m2 = one.
+Local Fact unitp m1 m2 : mul m1 m2 = one -> m1 = one /\ m2 = one.
 Proof. by case: m1 m2 => [? ?] [? ?] [/unitm[-> ->] /unitm[-> ->]]. Qed.
 
 HB.instance Definition _ :=
@@ -143,7 +149,7 @@ Section ProdConom.
 
 Context (K1 K2 : conomType).
 
-Fact mulpC : @commutative (K1 * K2) _ mul.
+Local Fact mulpC : @commutative (K1 * K2) _ mulm.
 Proof. move=> ? ?; congr pair; apply: mulmC. Qed.
 
 HB.instance Definition _ :=
@@ -159,7 +165,7 @@ Context (M : monomType).
 Local Open Scope monom_scope.
 
 #[export]
-HB.instance Definition _ := Monoid.isLaw.Build M 1 mmul mulmA mul1m mulm1.
+HB.instance Definition _ := Monoid.isLaw.Build M 1 mulm mulmA mul1m mulm1.
 
 Definition expmn (x : M) (n : nat) : M := iterop n *%M x 1%M.
 
@@ -188,7 +194,7 @@ End Monomial.
 Arguments expmn : simpl never.
 
 #[export]
-HB.instance Definition _ (M : conomType) := Monoid.isComLaw.Build M mone mmul
+HB.instance Definition _ (M : conomType) := Monoid.isComLaw.Build M onem mulm
   (@mulmA M) mulmC (@mul1m M).
 
 Module Exports. HB.reexport. End Exports.
@@ -335,39 +341,36 @@ Lemma msuppP (g : {malg G[K]}) (k : K) : msupp_spec g k (k \in msupp g) g@_k.
 Proof. by rewrite /mcoeff; case: finsuppP => h; constructor. Qed.
 
 (* `{malg G[K]}` forms an N-module. *)
-Definition fgzero : {malg G[K]} := [malg x => [fmap] x].
-Definition fgadd g1 g2 := [malg k in msupp g1 `|` msupp g2 => g1@_k + g2@_k].
+Let zerofg : {malg G[K]} := [malg x => [fmap] x].
+Let addfg g1 g2 := [malg k in msupp g1 `|` msupp g2 => g1@_k + g2@_k].
 
-Lemma fgzeroE k : fgzero@_k = 0.
+Local Fact zerofgE k : zerofg@_k = 0.
 Proof. by rewrite mcoeff_fnd !(in_fsetE, not_fnd). Qed.
 
-Lemma fgaddE g1 g2 k : (fgadd g1 g2)@_k = g1@_k + g2@_k.
+Local Fact addfgE g1 g2 k : (addfg g1 g2)@_k = g1@_k + g2@_k.
 Proof.
 rewrite mcoeffE in_fsetE.
 by case: (msuppP g1); case: (msuppP g2); rewrite ?addr0.
 Qed.
 
-Lemma fgaddA : associative fgadd.
-Proof. by move=> x y z; apply/malgP=> k; rewrite !fgaddE addrA. Qed.
+Local Fact addfgA : associative addfg.
+Proof. by move=> x y z; apply/malgP=> k; rewrite !addfgE addrA. Qed.
 
-Lemma fgaddC : commutative fgadd.
-Proof. by move=> x y; apply/malgP=> k; rewrite !fgaddE addrC. Qed.
+Local Fact addfgC : commutative addfg.
+Proof. by move=> x y; apply/malgP=> k; rewrite !addfgE addrC. Qed.
 
-Lemma fgadd0g : left_id fgzero fgadd.
-Proof. by move=> x; apply/malgP=> k; rewrite fgaddE fgzeroE add0r. Qed.
-
-Lemma fgaddg0 : right_id fgzero fgadd.
-Proof. by move=> x; rewrite fgaddC fgadd0g. Qed.
+Local Fact add0fg : left_id zerofg addfg.
+Proof. by move=> x; apply/malgP=> k; rewrite addfgE zerofgE add0r. Qed.
 
 HB.instance Definition _ :=
-  GRing.isNmodule.Build {malg G[K]} fgaddA fgaddC fgadd0g.
+  GRing.isNmodule.Build {malg G[K]} addfgA addfgC add0fg.
 
-Lemma malgD_def g1 g2 : g1 + g2 = fgadd g1 g2.
+Lemma malgD_def g1 g2 : g1 + g2 = addfg g1 g2.
 Proof. by []. Qed.
 
 (* `mcoeff k` is semi-additive *)
-Fact mcoeff_is_nmod_morphism k: nmod_morphism (mcoeff k).
-Proof. by split=> [|g1 g2] /=; rewrite (fgzeroE, fgaddE). Qed.
+Local Fact mcoeff_is_nmod_morphism k: nmod_morphism (mcoeff k).
+Proof. by split=> [|g1 g2] /=; rewrite (zerofgE, addfgE). Qed.
 
 HB.instance Definition _ k :=
   GRing.isNmodMorphism.Build {malg G[K]} G (mcoeff k)
@@ -386,7 +389,7 @@ Proof. by rewrite mcoeffU eqxx. Qed.
 Let mcoeffsE := (mcoeff0, mcoeffU, mcoeffD, mcoeffMn).
 
 (* `mkmalgU k` is semi-additive *)
-Fact monalgU_is_nmod_morphism k : nmod_morphism (mkmalgU k).
+Local Fact monalgU_is_nmod_morphism k : nmod_morphism (mkmalgU k).
 Proof.
 by split=> [|x1 x2] /=; apply/malgP=> k'; rewrite !mcoeffsE (mul0rn, mulrnDl).
 Qed.
@@ -528,7 +531,7 @@ Proof.
 by move=> g; apply/malgP => k1; apply/malgP => k2; rewrite mcurryE muncurryE.
 Qed.
 
-Fact mcurry_is_nmod_morphism : nmod_morphism mcurry.
+Local Fact mcurry_is_nmod_morphism : nmod_morphism mcurry.
 Proof.
 split => [|g1 g2]; apply/malgP => k1; apply/malgP => k2.
   by rewrite mcurryE !mcoeff0.
@@ -539,7 +542,7 @@ HB.instance Definition _ :=
   GRing.isNmodMorphism.Build {malg G[K1 * K2]} {malg {malg G[K2]}[K1]} mcurry
     mcurry_is_nmod_morphism.
 
-Fact muncurry_is_nmod_morphism : nmod_morphism muncurry.
+Local Fact muncurry_is_nmod_morphism : nmod_morphism muncurry.
 Proof.
 split => [|g1 g2]; apply/malgP => k.
   by rewrite muncurryE !mcoeff0.
@@ -559,18 +562,15 @@ Context {K : choiceType} {G : zmodType}.
 
 Implicit Types (g : {malg G[K]}) (k : K) (x y : G).
 
-Definition fgopp g := [malg k in msupp g => - g@_k].
+Let oppfg g := [malg k in msupp g => - g@_k].
 
-Lemma fgoppE g k : (fgopp g)@_k = - g@_k.
+Local Fact oppfgE g k : (oppfg g)@_k = - g@_k.
 Proof. by rewrite [LHS]mcoeffE; case: msuppP; rewrite // oppr0. Qed.
 
-Lemma fgaddNg : left_inverse 0 fgopp +%R.
-Proof. by move=> x; apply/malgP => k; rewrite fgaddE fgoppE addNr fgzeroE. Qed.
+Local Fact addNfg : left_inverse 0 oppfg +%R.
+Proof. by move=> x; apply/malgP => k; rewrite mcoeffD oppfgE addNr mcoeff0. Qed.
 
-Lemma fgaddgN : right_inverse 0%R fgopp +%R.
-Proof. by move=> x; rewrite addrC fgaddNg. Qed.
-
-HB.instance Definition _ := GRing.Nmodule_isZmodule.Build {malg G[K]} fgaddNg.
+HB.instance Definition _ := GRing.Nmodule_isZmodule.Build {malg G[K]} addNfg.
 
 Lemma mcoeffN   k   : {morph mcoeff k: x / - x}    . Proof. exact: raddfN. Qed.
 Lemma mcoeffB   k   : {morph mcoeff k: x y / x - y}. Proof. exact: raddfB. Qed.
@@ -583,7 +583,7 @@ Lemma monalgUMNn k n : {morph mkmalgU k: x / x *- n} . Proof. exact: raddfMNn. Q
 Definition monalgUE :=
   (@monalgU0 K G, monalgUB, @monalgUD K G, monalgUN, @monalgUMn K G).
 
-Lemma msuppN g : msupp (-g) = msupp g.
+Lemma msuppN g : msupp (- g) = msupp g.
 Proof. by apply/fsetP=> k; rewrite -!mcoeff_neq0 mcoeffN oppr_eq0. Qed.
 
 Lemma msuppB_le g1 g2 : msupp (g1 - g2) `<=` msupp g1 `|` msupp g2.
@@ -605,39 +605,39 @@ Context {K : choiceType} {R : pzSemiRingType}.
 
 Implicit Types (g : {malg R[K]}).
 
-Definition fgscale c g : {malg R[K]} := \sum_(k <- msupp g) << c * g@_k *g k >>.
+Let scalefg c g : {malg R[K]} := \sum_(k <- msupp g) << c * g@_k *g k >>.
 
-Local Notation "c *:g g" := (fgscale c g) (at level 40, left associativity).
+Local Notation "c *:g g" := (scalefg c g) (at level 40, left associativity).
 
-Lemma fgscaleE c g k : (c *:g g)@_k = c * g@_k.
+Local Fact scalefgE c g k : (c *:g g)@_k = c * g@_k.
 Proof.
 rewrite [g in RHS]monalgE !raddf_sum mulr_sumr.
 by apply/eq_bigr=> /= i _; rewrite !mcoeffU mulrnAr.
 Qed.
 
-Lemma fgscaleA c1 c2 g : c1 *:g (c2 *:g g) = (c1 * c2) *:g g.
-Proof. by apply/malgP=> x; rewrite !fgscaleE mulrA. Qed.
+Local Fact scalefgA c1 c2 g : c1 *:g (c2 *:g g) = (c1 * c2) *:g g.
+Proof. by apply/malgP=> x; rewrite !scalefgE mulrA. Qed.
 
-Lemma fgscale0r g : 0 *:g g = 0.
-Proof. by apply/malgP=> k; rewrite fgscaleE mul0r mcoeff0. Qed.
+Local Fact scale0fg g : 0 *:g g = 0.
+Proof. by apply/malgP=> k; rewrite scalefgE mul0r mcoeff0. Qed.
 
-Lemma fgscale1r g : 1 *:g g = g.
-Proof. by apply/malgP=> k; rewrite !fgscaleE mul1r. Qed.
+Local Fact scale1fg g : 1 *:g g = g.
+Proof. by apply/malgP=> k; rewrite !scalefgE mul1r. Qed.
 
-Lemma fgscaleDr c g1 g2 : c *:g (g1 + g2) = c *:g g1 + c *:g g2.
-Proof. by apply/malgP=> k; rewrite !(mcoeffD, fgscaleE) mulrDr. Qed.
+Local Fact scalefgDr c g1 g2 : c *:g (g1 + g2) = c *:g g1 + c *:g g2.
+Proof. by apply/malgP=> k; rewrite !(mcoeffD, scalefgE) mulrDr. Qed.
 
-Lemma fgscaleDl g c1 c2: (c1 + c2) *:g g = c1 *:g g + c2 *:g g.
-Proof. by apply/malgP=> x; rewrite !(mcoeffD, fgscaleE) mulrDl. Qed.
+Local Fact scalefgDl g c1 c2: (c1 + c2) *:g g = c1 *:g g + c2 *:g g.
+Proof. by apply/malgP=> x; rewrite !(mcoeffD, scalefgE) mulrDl. Qed.
 
 HB.instance Definition _ := GRing.Nmodule_isLSemiModule.Build R {malg R [K]}
-  fgscaleA fgscale0r fgscale1r fgscaleDr fgscaleDl.
+  scalefgA scale0fg scale1fg scalefgDr scalefgDl.
 
-Lemma malgZ_def c g : c *: g = fgscale c g.
+Lemma malgZ_def c g : c *: g = scalefg c g.
 Proof. by []. Qed.
 
 Lemma mcoeffZ c g k : (c *: g)@_k = c * g@_k.
-Proof. exact/fgscaleE. Qed.
+Proof. exact/scalefgE. Qed.
 
 HB.instance Definition _ k :=
   GRing.isSemilinear.Build R {malg R[K]} R *%R (mcoeff k)
@@ -712,27 +712,27 @@ Context (K : monomType) (R : pzSemiRingType).
 
 Implicit Types (g : {malg R[K]}) (k l : K).
 
-Definition fgone : {malg R[K]} := << 1 >>.
+Let onefg : {malg R[K]} := << 1 >>.
 
 Local Notation "g1 *M_[ k1 , k2 ] g2" :=
   << g1@_k1 * g2@_k2 *g (k1 * k2) >>
   (at level 40, no associativity, format "g1  *M_[ k1 ,  k2 ]  g2").
 
-Definition fgmul g1 g2 : {malg R[K]} :=
+Let mulfg g1 g2 : {malg R[K]} :=
   \sum_(k1 <- msupp g1) \sum_(k2 <- msupp g2) g1 *M_[k1, k2] g2.
 
-Lemma fgmull g1 g2 :
-  fgmul g1 g2 = \sum_(k1 <- msupp g1) \sum_(k2 <- msupp g2) g1 *M_[k1, k2] g2.
+Local Fact mulfgEl g1 g2 :
+  mulfg g1 g2 = \sum_(k1 <- msupp g1) \sum_(k2 <- msupp g2) g1 *M_[k1, k2] g2.
 Proof. by []. Qed.
 
-Lemma fgmulr g1 g2 :
-  fgmul g1 g2 = \sum_(k2 <- msupp g2) \sum_(k1 <- msupp g1) g1 *M_[k1, k2] g2.
+Local Fact mulfgEr g1 g2 :
+  mulfg g1 g2 = \sum_(k2 <- msupp g2) \sum_(k1 <- msupp g1) g1 *M_[k1, k2] g2.
 Proof. exact: exchange_big. Qed.
 
 (* big_fset_incl has (op : com_law idx) as first non automatic argument *)
-Lemma fgmullw (d1 d2 : {fset K}) g1 g2 :
+Local Fact mulfgElw (d1 d2 : {fset K}) g1 g2 :
   msupp g1 `<=` d1 -> msupp g2 `<=` d2 ->
-  fgmul g1 g2 = \sum_(k1 <- d1) \sum_(k2 <- d2) g1 *M_[k1, k2] g2.
+  mulfg g1 g2 = \sum_(k1 <- d1) \sum_(k2 <- d2) g1 *M_[k1, k2] g2.
 Proof.
 move=> le_d1 le_d2; rewrite -(big_fset_incl _ le_d1)/=.
   by move=> k _ /mcoeff_outdom g1k; apply/big1 => ?; rewrite g1k mul0r monalgU0.
@@ -740,73 +740,74 @@ apply/eq_bigr=> k1 _; apply/big_fset_incl => // k _ /mcoeff_outdom ->.
 by rewrite mulr0 monalgU0.
 Qed.
 
-Lemma fgmulrw (d1 d2 : {fset K}) g1 g2 : msupp g1 `<=` d1 -> msupp g2 `<=` d2 ->
-  fgmul g1 g2 = \sum_(k2 <- d2) \sum_(k1 <- d1) g1 *M_[k1, k2] g2.
-Proof. by move=> le_d1 le_d2; rewrite (fgmullw le_d1 le_d2) exchange_big. Qed.
+Local Fact mulfgErw (d1 d2 : {fset K}) g1 g2 :
+  msupp g1 `<=` d1 -> msupp g2 `<=` d2 ->
+  mulfg g1 g2 = \sum_(k2 <- d2) \sum_(k1 <- d1) g1 *M_[k1, k2] g2.
+Proof. by move=> le_d1 le_d2; rewrite (mulfgElw le_d1 le_d2) exchange_big. Qed.
 
-Definition fgmullwl (d1 : {fset K}) {g1 g2} (le : msupp g1 `<=` d1) :=
-  @fgmullw _ _ g1 g2 le (fsubset_refl _).
+Let mulfgElwl (d1 : {fset K}) {g1 g2} (le : msupp g1 `<=` d1) :=
+  @mulfgElw _ _ g1 g2 le (fsubset_refl _).
 
-Definition fgmulrwl (d2 : {fset K}) {g1 g2} (le : msupp g2 `<=` d2) :=
-  @fgmulrw _ _ g1 g2 (fsubset_refl _) le.
+Let mulfgErwl (d2 : {fset K}) {g1 g2} (le : msupp g2 `<=` d2) :=
+  @mulfgErw _ _ g1 g2 (fsubset_refl _) le.
 
-Lemma fgmul0g : left_zero 0 fgmul.
-Proof. by move=> g; rewrite fgmull msupp0 big_seq_fset0. Qed.
+Local Fact mul0fg : left_zero 0 mulfg.
+Proof. by move=> g; rewrite mulfgEl msupp0 big_seq_fset0. Qed.
 
-Lemma fgmulg0 : right_zero 0 fgmul.
-Proof. by move=> g; rewrite fgmulr msupp0 big_seq_fset0. Qed.
+Local Fact mulfg0 : right_zero 0 mulfg.
+Proof. by move=> g; rewrite mulfgEr msupp0 big_seq_fset0. Qed.
 
-Lemma fgmulUg c k g :
-  fgmul << c *g k >> g = \sum_(k' <- msupp g) << c * g@_k' *g k * k' >>.
+Local Fact mulUfg' c k g :
+  mulfg << c *g k >> g = \sum_(k' <- msupp g) << c * g@_k' *g k * k' >>.
 Proof.
-rewrite (fgmullwl msuppU_le) big_seq_fset1.
+rewrite (mulfgElwl msuppU_le) big_seq_fset1.
 by apply/eq_bigr => k' _; rewrite mcoeffUU.
 Qed.
 
-Lemma fgmulgU c k g :
-  fgmul g << c *g k >> = \sum_(k' <- msupp g) << g@_k' * c *g k' * k >>.
+Local Fact mulfgU' c k g :
+  mulfg g << c *g k >> = \sum_(k' <- msupp g) << g@_k' * c *g k' * k >>.
 Proof.
-rewrite (fgmulrwl msuppU_le) big_seq_fset1.
+rewrite (mulfgErwl msuppU_le) big_seq_fset1.
 by apply/eq_bigr=> k' _; rewrite mcoeffUU.
 Qed.
 
-Lemma fgmulUU c1 c2 k1 k2 :
-  fgmul << c1 *g k1 >> << c2 *g k2 >> = << c1 * c2 *g k1 * k2 >>.
-Proof. by rewrite (fgmulrw msuppU_le msuppU_le) !big_seq_fset1 !mcoeffUU. Qed.
+Local Fact mulfgUU' c1 c2 k1 k2 :
+  mulfg << c1 *g k1 >> << c2 *g k2 >> = << c1 * c2 *g k1 * k2 >>.
+Proof. by rewrite (mulfgErw msuppU_le msuppU_le) !big_seq_fset1 !mcoeffUU. Qed.
 
-Lemma fgmulEl1 g1 g2 :
-  fgmul g1 g2 = \sum_(k1 <- msupp g1) fgmul << g1@_k1 *g k1 >> g2.
-Proof. by apply/eq_bigr=> k _; rewrite fgmulUg. Qed.
+Local Fact mulfgEl1 g1 g2 :
+  mulfg g1 g2 = \sum_(k1 <- msupp g1) mulfg << g1@_k1 *g k1 >> g2.
+Proof. by apply/eq_bigr=> k _; rewrite mulUfg'. Qed.
 
-Lemma fgmulEr1 g1 g2 :
-  fgmul g1 g2 = \sum_(k2 <- msupp g2) fgmul g1 << g2@_k2 *g k2 >>.
-Proof. by rewrite fgmulr; apply/eq_bigr=> k _; rewrite fgmulgU. Qed.
+Local Fact mulfgEr1 g1 g2 :
+  mulfg g1 g2 = \sum_(k2 <- msupp g2) mulfg g1 << g2@_k2 *g k2 >>.
+Proof. by rewrite mulfgEr; apply/eq_bigr=> k _; rewrite mulfgU'. Qed.
 
-Lemma fgmul1g : left_id fgone fgmul.
+Local Fact mul1fg : left_id onefg mulfg.
 Proof.
-move=> g; rewrite fgmulUg [RHS]monalgE.
+move=> g; rewrite mulUfg' [RHS]monalgE.
 by apply/eq_bigr=> kg _; rewrite mul1r mul1m.
 Qed.
 
-Lemma fgmulg1 : right_id fgone fgmul.
+Local Fact mulfg1 : right_id onefg mulfg.
 Proof.
-move=> g; rewrite fgmulgU [RHS]monalgE.
+move=> g; rewrite mulfgU' [RHS]monalgE.
 by apply/eq_bigr=> k _; rewrite mulr1 mulm1.
 Qed.
 
-Lemma fgmulgDl : left_distributive fgmul +%R.
+Local Fact mulfgDl : left_distributive mulfg +%R.
 Proof.
-move=> g1 g2 g; rewrite [in RHS](fgmullwl (fsubsetUl _ (msupp g2))).
-rewrite [in RHS](fgmullwl (fsubsetUr (msupp g1) _)) (fgmullwl (msuppD_le _ _)).
+move=> g1 g2 g; rewrite [in RHS](mulfgElwl (fsubsetUl _ (msupp g2))).
+rewrite (mulfgElwl (msuppD_le _ _)) (mulfgElwl (fsubsetUr (msupp g1) _)).
 rewrite -big_split /=; apply/eq_bigr=> k1 _.
 rewrite -big_split /=; apply/eq_bigr=> k2 _.
 by rewrite mcoeffD mulrDl monalgUD.
 Qed.
 
-Lemma fgmulgDr : right_distributive fgmul +%R.
+Local Fact mulfgDr : right_distributive mulfg +%R.
 Proof.
-move=> g g1 g2; rewrite [in RHS](fgmulrwl (fsubsetUl _ (msupp g2))).
-rewrite [in RHS](fgmulrwl (fsubsetUr (msupp g1) _)) (fgmulrwl (msuppD_le _ _)).
+move=> g g1 g2; rewrite [in RHS](mulfgErwl (fsubsetUl _ (msupp g2))).
+rewrite (mulfgErwl (msuppD_le _ _)) (mulfgErwl (fsubsetUr (msupp g1) _)).
 rewrite -big_split /=; apply/eq_bigr => k1 _.
 rewrite -big_split /=; apply/eq_bigr => k2 _.
 by rewrite mcoeffD mulrDr monalgUD.
@@ -815,39 +816,48 @@ Qed.
 (* FIXME: the instance below is not declared as canonical, seemingly because  *)
 (* of the #[local] attribute?                                                 *)
 #[local] HB.instance Definition _ g :=
-  GRing.isNmodMorphism.Build _ _ (fgmul g) (fgmulg0 g, fgmulgDr g).
+  GRing.isNmodMorphism.Build _ _ (mulfg g) (mulfg0 g, mulfgDr g).
 
-Lemma fgmulA : associative fgmul.
+Local Fact mulfgA : associative mulfg.
 Proof.
 move=> g1 g2 g3.
 (* FIXME: big_morph below should be replaced with raddf_sum once we fix the   *)
 (* instance above                                                             *)
-rewrite [RHS](big_morph (fgmul^~ _) (fun _ _ => fgmulgDl _ _ _) (fgmul0g _)).
-rewrite fgmulEl1; apply/eq_bigr=> k1 _.
-rewrite [LHS](big_morph (fgmul _) (fun _ _ => fgmulgDr _ _ _) (fgmulg0 _)).
-rewrite [RHS](big_morph (fgmul^~ _) (fun _ _ => fgmulgDl _ _ _) (fgmul0g _)).
+rewrite [RHS](big_morph (mulfg^~ _) (fun _ _ => mulfgDl _ _ _) (mul0fg _)).
+rewrite mulfgEl1; apply/eq_bigr=> k1 _.
+rewrite [LHS](big_morph (mulfg _) (fun _ _ => mulfgDr _ _ _) (mulfg0 _)).
+rewrite [RHS](big_morph (mulfg^~ _) (fun _ _ => mulfgDl _ _ _) (mul0fg _)).
 apply/eq_bigr=> k2 _.
-rewrite [LHS](big_morph (fgmul _) (fun _ _ => fgmulgDr _ _ _) (fgmulg0 _)).
-by rewrite fgmulEr1; apply/eq_bigr=> k3 _; rewrite !fgmulUU mulrA mulmA.
+rewrite [LHS](big_morph (mulfg _) (fun _ _ => mulfgDr _ _ _) (mulfg0 _)).
+by rewrite mulfgEr1; apply/eq_bigr=> k3 _; rewrite !mulfgUU' mulrA mulmA.
 Qed.
 
 HB.instance Definition _ := GRing.Nmodule_isPzSemiRing.Build {malg R[K]}
-  fgmulA fgmul1g fgmulg1 fgmulgDl fgmulgDr fgmul0g fgmulg0.
+  mulfgA mul1fg mulfg1 mulfgDl mulfgDr mul0fg mulfg0.
 
-Lemma malgM_def g1 g2 : g1 * g2 = fgmul g1 g2.
+Lemma malgM_def g1 g2 : g1 * g2 = mulfg g1 g2.
 Proof. by []. Qed.
 
-Lemma mul_malgC c g : c%:MP * g = c *: g.
-Proof.
-rewrite malgM_def malgZ_def fgmulUg.
-by apply/eq_bigr=> /= k _; rewrite mul1m.
-Qed.
+Lemma mulUfg c k g :
+  << c *g k >> * g = \sum_(k' <- msupp g) << c * g@_k' *g k * k' >>.
+Proof. exact: mulUfg'. Qed.
 
-Lemma fgscaleAl c g1 g2 : c *: (g1 * g2) = (c *: g1) * g2.
+Lemma mulfgU c k g :
+  g * << c *g k >> = \sum_(k' <- msupp g) << g@_k' * c *g k' * k >>.
+Proof. exact: mulfgU'. Qed.
+
+Lemma mulfgUU c1 c2 k1 k2 :
+  << c1 *g k1 >> * << c2 *g k2 >> = << c1 * c2 *g k1 * k2 >>.
+Proof. exact: mulfgUU'. Qed.
+
+Lemma mul_malgC c g : c%:MP * g = c *: g.
+Proof. by rewrite mulUfg; apply/eq_bigr=> /= k _; rewrite mul1m. Qed.
+
+Local Fact scalefgAl c g1 g2 : c *: (g1 * g2) = (c *: g1) * g2.
 Proof. by rewrite -!mul_malgC mulrA. Qed.
 
 HB.instance Definition _ :=
-  GRing.LSemiModule_isLSemiAlgebra.Build R {malg R[K]} fgscaleAl.
+  GRing.LSemiModule_isLSemiAlgebra.Build R {malg R[K]} scalefgAl.
 
 Lemma mcoeffU1 k k' : (<< k >> : {malg R[K]})@_k' = (k == k')%:R.
 Proof. by rewrite mcoeffU. Qed.
@@ -860,7 +870,7 @@ Proof. by []. Qed.
 Lemma malgMEw (d1 d2 : {fset K}) g1 g2 :
   msupp g1 `<=` d1 -> msupp g2 `<=` d2 ->
   g1 * g2 = \sum_(k1 <- d1) \sum_(k2 <- d2) << g1@_k1 * g2@_k2 *g k1 * k2 >>.
-Proof. exact/fgmullw. Qed.
+Proof. exact/mulfgElw. Qed.
 
 Lemma mcoeffMlw (d1 d2 : {fset K}) g1 g2 k :
   msupp g1 `<=` d1 -> msupp g2 `<=` d2 ->
@@ -879,7 +889,7 @@ Lemma mcoeffMrw (d1 d2 : {fset K}) g1 g2 k :
 Proof. by move=> le1 le2; rewrite (mcoeffMlw _ le1 le2) exchange_big. Qed.
 
 Lemma expUn x k n : << x *g k >> ^+ n = << x ^+ n *g expmn k n >>.
-Proof. by elim: n => // n IHn; rewrite exprS IHn [LHS]fgmulUU exprS expmnS. Qed.
+Proof. by elim: n => // n IHn; rewrite exprS IHn mulfgUU exprS expmnS. Qed.
 
 Lemma mcoeffMl g1 g2 k :
   (g1 * g2)@_k = \sum_(k1 <- msupp g1) \sum_(k2 <- msupp g2)
@@ -896,7 +906,7 @@ Proof. by rewrite mcoeffC. Qed.
 
 Lemma mcoeffCM c g k : (c%:MP * g)@_k = c * g@_k :> R.
 Proof.
-rewrite [_ * _ in LHS]fgmulUg [g in RHS]monalgE !raddf_sum /= mulr_sumr.
+rewrite mulUfg [g in RHS]monalgE !raddf_sum /= mulr_sumr.
 by apply/eq_bigr=> k' _; rewrite mul1m !mcoeffU mulrnAr.
 Qed.
 
@@ -928,7 +938,7 @@ apply/fsubsetP => k /msuppM_le [k1 [k2 [k1g1 k2g2 ->]]].
 by apply/imfset2P; exists k1; last exists k2.
 Qed.
 
-Fact malgC_is_monoid_morphism : monoid_morphism (@malgC K R).
+Local Fact malgC_is_monoid_morphism : monoid_morphism (@malgC K R).
 Proof.
 by split=> // g1 g2; apply/malgP=> k; rewrite mcoeffCM !mcoeffC mulrnAr.
 Qed.
@@ -946,7 +956,7 @@ Proof. exact: rmorph_nat. Qed.
 Lemma mpolyCM : {morph @malgC K R : p q / p * q}.
 Proof. exact: rmorphM. Qed.
 
-Fact mcoeff1g_is_monoid_morphism :
+Local Fact mcoeff1g_is_monoid_morphism :
   monoid_morphism (mcoeff 1%M : {malg R[K]} -> R).
 Proof.
 split=> [|g1 g2]; rewrite ?malgCK//.
@@ -972,7 +982,7 @@ Implicit Types (g : {malg R[K]}) (k : K).
 
 Lemma commU g k : GRing.comm g << k >>.
 Proof.
-rewrite /GRing.comm [LHS]fgmulgU [RHS]fgmulUg.
+rewrite /GRing.comm mulfgU mulUfg.
 by apply/eq_bigr => i _; rewrite mulr1 mul1r mulmC.
 Qed.
 
@@ -983,7 +993,7 @@ Section MalgProdMonomSemiRingTheory.
 
 Context {K1 K2 : monomType} {G : pzSemiRingType}.
 
-Fact mcurry_is_monoid_morphism : monoid_morphism (@mcurry K1 K2 G).
+Local Fact mcurry_is_monoid_morphism : monoid_morphism (@mcurry K1 K2 G).
 Proof.
 split => /=[|g1 g2]; apply/malgP => k1; apply/malgP => k2.
   rewrite mcurryE !mcoeff1 -pair_eqE/=.
@@ -1005,7 +1015,7 @@ HB.instance Definition _ :=
   GRing.isMonoidMorphism.Build {malg G[K1 * K2]} {malg {malg G[K2]}[K1]}
     (@mcurry K1 K2 G) mcurry_is_monoid_morphism.
 
-Fact muncurry_is_monoid_morphism : monoid_morphism (@muncurry K1 K2 G).
+Local Fact muncurry_is_monoid_morphism : monoid_morphism (@muncurry K1 K2 G).
 Proof.
 split => /=[|g1 g2]; apply/eqP; rewrite (can2_eq muncurryK mcurryK); apply/eqP.
   by rewrite rmorph1.
@@ -1023,11 +1033,11 @@ Section MalgNzSemiRingTheory.
 
 Context (K : monomType) (R : nzSemiRingType).
 
-Fact fgoner_eq0 : 1 != 0 :> {malg R[K]}.
+Local Fact onefg_neq0 : 1 != 0 :> {malg R[K]}.
 Proof. by apply/eqP/malgP=> /(_ 1%M) /eqP; rewrite !mcoeffsE oner_eq0. Qed.
 
 HB.instance Definition _ :=
-  GRing.PzSemiRing_isNonZero.Build {malg R[K]} fgoner_eq0.
+  GRing.PzSemiRing_isNonZero.Build {malg R[K]} onefg_neq0.
 
 End MalgNzSemiRingTheory.
 
@@ -1036,7 +1046,7 @@ Section MalgComPzSemiRingTheory.
 
 Context (K : monomType) (R : comPzSemiRingType).
 
-Fact fgscaleAr c (g1 g2 : {malg R[K]}) : c *: (g1 * g2) = g1 * (c *: g2).
+Local Fact scalefgAr c (g1 g2 : {malg R[K]}) : c *: (g1 * g2) = g1 * (c *: g2).
 Proof.
 apply/malgP => k; rewrite linearZ/= mcoeffMl mulr_sumr.
 rewrite (mcoeffMlw _ (fsubset_refl _) (msuppZ_le _ _)).
@@ -1045,7 +1055,7 @@ by apply/eq_bigr=> /= k2 _; rewrite linearZ/= mulrnAr mulrCA.
 Qed.
 
 HB.instance Definition _ :=
-  GRing.LSemiAlgebra_isSemiAlgebra.Build R {malg R[K]} fgscaleAr.
+  GRing.LSemiAlgebra_isSemiAlgebra.Build R {malg R[K]} scalefgAr.
 
 End MalgComPzSemiRingTheory.
 
@@ -1054,7 +1064,7 @@ Section MalgComPzSemiRingTheory.
 
 Context {K : conomType} {R : comPzSemiRingType}.
 
-Fact fgmulC : @commutative {malg R[K]} _ *%R.
+Local Fact mulfgC : @commutative {malg R[K]} _ *%R.
 Proof.
 move=> g1 g2; apply/malgP=> k; rewrite mcoeffMl mcoeffMr.
 apply/eq_bigr=> /= k1 _; apply/eq_bigr=> /= k2 _.
@@ -1062,7 +1072,7 @@ by rewrite mulrC [X in X==k]mulmC.
 Qed.
 
 HB.instance Definition _ :=
-  GRing.SemiRing_hasCommutativeMul.Build {malg R[K]} fgmulC.
+  GRing.SemiRing_hasCommutativeMul.Build {malg R[K]} mulfgC.
 
 End MalgComPzSemiRingTheory.
 
@@ -1119,7 +1129,7 @@ Proof. by rewrite (mmapEw msuppU_le) big_seq_fset1 mcoeffUU. Qed.
 
 Context (f : {additive G -> S}) (h : K -> S).
 
-Fact mmap_is_nmod_morphism : nmod_morphism (mmap f h).
+Local Fact mmap_is_nmod_morphism : nmod_morphism (mmap f h).
 Proof.
 split=> [|g1 g2]; first by rewrite /mmap msupp0 big_seq_fset0.
 rewrite (mmapEw (msuppD_le _ _)) (mmapEw (fsubsetUl _ (msupp g2))).
@@ -1158,7 +1168,7 @@ rewrite (mmapEw (msuppZ_le _ _)) mmapE big_distrr /=.
 by apply/eq_bigr=> k _; rewrite linearZ rmorphM /= mulrA.
 Qed.
 
-Fact mmap_is_linear : scalable_for (f \; *%R) (mmap f h).
+Local Fact mmap_is_linear : scalable_for (f \; *%R) (mmap f h).
 Proof.
 move=> /= c g; rewrite raddf_sum mulr_sumr/=.
 by apply: eq_bigr => i _; rewrite mmapU/= rmorphM mulrA.
@@ -1200,7 +1210,7 @@ Section MonoidMorphism.
 Context {K : monomType} {R : pzSemiRingType} {S : comPzSemiRingType}.
 Context (f : {rmorphism R -> S}) (h : {mmorphism K -> S}).
 
-Fact mmap_is_monoid_morphism : monoid_morphism (mmap f h).
+Local Fact mmap_is_monoid_morphism : monoid_morphism (mmap f h).
 Proof. by apply/commr_mmap_is_monoid_morphism=> g m m'; apply/mulrC. Qed.
 
 HB.instance Definition _ :=
@@ -1265,7 +1275,7 @@ apply: (iffP allP)=> /= h k; last by rewrite h.
 by case: msuppP=> [kg|]; rewrite ?rpred0 // (h k).
 Qed.
 
-Fact monalgOver_addr_closed : nmod_closed (monalgOver S).
+Local Fact monalgOver_addr_closed : nmod_closed (monalgOver S).
 Proof.
 split=> [|g1 g2 Sg1 Sg2]; rewrite ?monalgOver0 //.
 by apply/monalgOverP=> m; rewrite mcoeffD rpredD ?(monalgOverP _).
@@ -1283,7 +1293,7 @@ Context (K : choiceType) (G : zmodType) (zmodS : zmodClosed G).
 
 Local Abbreviation monalgOver := (@monalgOver K G).
 
-Fact monalgOver_oppr_closed : oppr_closed (monalgOver zmodS).
+Local Fact monalgOver_oppr_closed : oppr_closed (monalgOver zmodS).
 Proof.
 move=> g Sg; apply/monalgOverP=> n; rewrite mcoeffN.
 by rewrite rpredN; apply/(monalgOverP zmodS).
@@ -1307,7 +1317,7 @@ Proof. by rewrite monalgOverU; case: eqP=> // ->; rewrite rpred0. Qed.
 Lemma monalgOver1 : 1 \in monalgOver S.
 Proof. by rewrite monalgOverC rpred1. Qed.
 
-Fact monalgOver_mulr_closed : mulr_closed (monalgOver S).
+Local Fact monalgOver_mulr_closed : mulr_closed (monalgOver S).
 Proof.
 split=> [|g1 g2 /monalgOverP Sg1 /monalgOverP sS2].
   by rewrite monalgOver1.
@@ -1489,42 +1499,41 @@ Qed.
 Lemma cmP m1 m2 : reflect (m1 =1 m2) (m1 == m2).
 Proof. by apply: (iffP eqP) => [->//|eq]; apply/val_inj/fsfunP. Qed.
 
-Definition onecm : cmonom I := CMonom [fsfun of _ => 0%N].
-
 Definition ucm (i : I) : cmonom I := [cmonom 1 | _ in fset1 i]%M.
-
-Definition mulcm m1 m2 : cmonom I :=
-  [cmonom m1 i + m2 i | i in finsupp m1 `|` finsupp m2]%M.
-
 Definition divcm m1 m2 : cmonom I := [cmonom m1 i - m2 i | i in finsupp m1]%M.
-
-Lemma onecmE i : onecm i = 0%N.
-Proof. by rewrite fsfun_ffun insubF. Qed.
 
 Lemma ucmE i j : ucm i j = (i == j) :> nat.
 Proof. by rewrite fsfun_fun in_fsetE; case: eqVneq. Qed.
 
-Lemma mulcmE m1 m2 i : mulcm m1 m2 i = (m1 i + m2 i)%N.
+Lemma divcmE m1 m2 i : divcm m1 m2 i = (m1 i - m2 i)%N.
+Proof. by rewrite fsfun_fun; case: finsuppP. Qed.
+
+Let onecm : cmonom I := CMonom [fsfun of _ => 0%N].
+
+Let mulcm m1 m2 : cmonom I :=
+  [cmonom m1 i + m2 i | i in finsupp m1 `|` finsupp m2]%M.
+
+Local Fact onecmE i : onecm i = 0%N.
+Proof. by rewrite fsfun_ffun insubF. Qed.
+
+Local Fact mulcmE m1 m2 i : mulcm m1 m2 i = (m1 i + m2 i)%N.
 Proof.
 by rewrite fsfun_fun in_fsetE; case: (finsuppP m1); case: (finsuppP m2).
 Qed.
 
-Lemma divcmE m1 m2 i : divcm m1 m2 i = (m1 i - m2 i)%N.
-Proof. by rewrite fsfun_fun; case: finsuppP. Qed.
-
-Lemma mulcmA : associative mulcm.
+Local Fact mulcmA : associative mulcm.
 Proof. by move=> m1 m2 m3; apply/eqP/cmP=> i; rewrite !mulcmE addnA. Qed.
 
-Lemma mulcmC : commutative mulcm.
+Local Fact mulcmC : commutative mulcm.
 Proof. by move=> m1 m2; apply/eqP/cmP=> i; rewrite !mulcmE addnC. Qed.
 
-Lemma mul0cm : left_id onecm mulcm.
+Local Fact mul1cm : left_id onecm mulcm.
 Proof. by move=> m; apply/eqP/cmP=> i; rewrite mulcmE onecmE add0n. Qed.
 
-Lemma mulcm0 : right_id onecm mulcm.
+Local Fact mulcm1 : right_id onecm mulcm.
 Proof. by move=> m; apply/eqP/cmP=> i; rewrite mulcmE onecmE addn0. Qed.
 
-Lemma mulcm_eq0 m1 m2 : mulcm m1 m2 = onecm -> m1 = onecm /\ m2 = onecm.
+Local Fact mulcm_eq1 m1 m2 : mulcm m1 m2 = onecm -> m1 = onecm /\ m2 = onecm.
 Proof.
 move: m1 m2; have gen m1 m2 : mulcm m1 m2 = onecm -> m1 = onecm.
   move/eqP/cmP=> h; apply/eqP/cmP=> i; move/eqP: (h i).
@@ -1533,7 +1542,7 @@ by move=> m1 m2 h; split; move: h; last rewrite mulcmC; apply/gen.
 Qed.
 
 HB.instance Definition _ := Choice_isMonomialDef.Build (cmonom I)
-  mulcmA mul0cm mulcm0 mulcm_eq0.
+  mulcmA mul1cm mulcm1 mulcm_eq1.
 HB.instance Definition _ := MonomialDef_isConomialDef.Build (cmonom I) mulcmC.
 
 #[deprecated(since="multinomials 2.5.0", use=expmn)]
@@ -1582,10 +1591,10 @@ elim: r => [|j r IHr]; first by rewrite !big_nil cm1.
 by rewrite 2!big_cons cmM IHr.
 Qed.
 
-Lemma mulcmK m : cancel (@mmul _ ^~ m) (@divcm _ ^~ m).
+Lemma mulcmK m : cancel (@mulm _ ^~ m) (@divcm _ ^~ m).
 Proof. by move=> m'; apply/eqP/cmP => i; rewrite divcmE mulcmE addnK. Qed.
 
-Lemma mulKcm m : cancel (mmul m) (@divcm _ ^~ m).
+Lemma mulKcm m : cancel (mulm m) (@divcm _ ^~ m).
 Proof. by move=> m'; rewrite mulmC mulcmK. Qed.
 
 Lemma cmE_eq0 m i : (m i == 0%N) = (i \notin finsupp m).
@@ -1798,37 +1807,41 @@ Proof. by rewrite val_eqE. Qed.
 Lemma fmK m : FMonom m = m.
 Proof. exact/innew_val. Qed.
 
-Definition fmone : fmonom I := mkfmonom [::].
-Definition fmu i : fmonom I := mkfmonom [:: i].
-Definition fmmul m1 m2 : fmonom I := mkfmonom (m1 ++ m2).
+Definition ufm i : fmonom I := mkfmonom [:: i].
 
-Lemma fmoneE : fmone = FMonom [::].
-Proof. by apply/eqP; rewrite fmP /fmone fmE. Qed.
+Lemma ufmE i : ufm i = FMonom [:: i].
+Proof. by apply/eqP; rewrite fmP /ufm fmE. Qed.
 
-Lemma fmuE i : fmu i = FMonom [:: i].
-Proof. by apply/eqP; rewrite fmP /fmu fmE. Qed.
+Let onefm : fmonom I := mkfmonom [::].
+Let mulfm m1 m2 : fmonom I := mkfmonom (m1 ++ m2).
 
-Lemma fmmulE m1 m2 : fmmul m1 m2 = FMonom (m1 ++ m2).
-Proof. by apply/eqP; rewrite fmP /fmmul fmE. Qed.
+Local Fact onefmE : onefm = FMonom [::].
+Proof. by apply/eqP; rewrite fmP /onefm fmE. Qed.
 
-Let fmE := (fmoneE, fmuE, fmmulE, fmE).
+Local Fact mulfmE m1 m2 : mulfm m1 m2 = FMonom (m1 ++ m2).
+Proof. by apply/eqP; rewrite fmP /mulfm fmE. Qed.
 
-Lemma fmmulA : associative fmmul.
+Let fmE := (onefmE, ufmE, mulfmE, fmE).
+
+Local Fact mulfmA : associative mulfm.
 Proof. by move=> m1 m2 m3; rewrite !fmE catA. Qed.
 
-Lemma fmmul1m : left_id fmone fmmul.
+Local Fact mul1fm : left_id onefm mulfm.
 Proof. by move=> m; rewrite !fmE cat0s fmK. Qed.
 
-Lemma fmmulm1 : right_id fmone fmmul.
+Local Fact mulfm1 : right_id onefm mulfm.
 Proof. by move=> m; rewrite !fmE cats0 fmK. Qed.
 
-Lemma fmmul_eq1 m1 m2 : fmmul m1 m2 = fmone -> m1 = fmone /\ m2 = fmone.
+Local Fact mulfm_eq1 m1 m2 : mulfm m1 m2 = onefm -> m1 = onefm /\ m2 = onefm.
 Proof. by case: m1 m2 => [[|? ?]] [[|? ?]]; rewrite !fmE. Qed.
 
 HB.instance Definition _ := Choice_isMonomialDef.Build (fmonom I)
-  fmmulA fmmul1m fmmulm1 fmmul_eq1.
+  mulfmA mul1fm mulfm1 mulfm_eq1.
 
 End FmonomCanonicals.
+
+#[deprecated(since="multinomials 2.6.0", use=ufm)]
+Abbreviation fmu := ufm.
 
 HB.instance Definition _ (I : countType) := [Countable of fmonom I by <:].
 
@@ -1842,17 +1855,17 @@ Context {I : choiceType}.
 
 Implicit Types (m : fmonom I).
 
-Local Notation "'U_(' i )" := (@fmu I i).
+Local Notation "'U_(' i )" := (@ufm I i).
 Local Abbreviation fdeg := (@fdeg I).
 
 Lemma fm1 : (1%M : fmonom I) = [::] :> seq I.
-Proof. by rewrite /mone /one /= fmoneE. Qed.
+Proof. by rewrite /onem /= onefmE. Qed.
 
 Lemma fmU i : U_(i) = [:: i] :> seq I.
-Proof. by rewrite fmuE. Qed.
+Proof. by rewrite ufmE. Qed.
 
 Lemma fmM m1 m2 : (m1 * m2)%M = (m1 ++ m2) :> seq I.
-Proof. by rewrite /mmul /mul /= fmmulE. Qed.
+Proof. by rewrite /mulm /= mulfmE. Qed.
 
 Lemma fdegE m : fdeg m = size m.
 Proof. by []. Qed.
@@ -1891,7 +1904,7 @@ Proof. exact: mulm_eq1. Qed.
 Lemma fm1_eq1 i : (U_(i) == 1)%M = false.
 Proof. by rewrite -fdeg_eq0 fdegU. Qed.
 
-Lemma fmonomE m : m = (\prod_(i <- m) fmu i)%M.
+Lemma fmonomE m : m = (\prod_(i <- m) ufm i)%M.
 Proof.
 apply/val_inj => /=; elim: (m : seq _) => [|x xs IHxs].
   by rewrite big_nil fm1.
