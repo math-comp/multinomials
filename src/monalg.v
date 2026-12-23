@@ -246,7 +246,7 @@ Context (K : choiceType) (G : nmodType).
 
 Record malg : predArgType := Malg { malg_val : {fsfun K -> G with 0} }.
 
-Fact malg_key : unit. Proof. by []. Qed.
+Definition malg_key : unit. Proof. by []. Qed.
 
 #[deprecated(since="multinomials 2.5.0", use=Malg)]
 Definition malg_of_fsfun   k := locked_with k Malg.
@@ -405,7 +405,7 @@ Lemma monalgUMn  k n : {morph mkmalgU k: x / x *+ n} . Proof. exact: raddfMn. Qe
 Lemma monalgU_eq0 x k: (<< x *g k >> == 0) = (x == 0).
 Proof.
 apply/eqP/eqP => [/(congr1 (mcoeff k))|->]; last by rewrite monalgU0.
-by rewrite !mcoeffsE eqxx.
+by rewrite mcoeffUU mcoeff0.
 Qed.
 
 Lemma monalgEw (g : {malg G[K]}) (domg : {fset K}) : msupp g `<=` domg ->
@@ -423,9 +423,7 @@ Proof. exact/monalgEw. Qed.
 
 (* msupp *)
 Lemma msupp0 : msupp 0 = fset0 :> {fset K}.
-Proof.
-by apply/fsetP=> k; rewrite in_fset0; apply/negbTE; rewrite -mcoeff_eq0 mcoeff0.
-Qed.
+Proof. by apply/fsetP=> k; rewrite in_fset0 -mcoeff_neq0 mcoeff0 eqxx. Qed.
 
 Lemma msuppU k x : msupp << x *g k >> = if x == 0 then fset0 else [fset k].
 Proof.
@@ -786,7 +784,7 @@ Proof. by rewrite mulfgEr; apply/eq_bigr=> k _; rewrite mulfgU'. Qed.
 Local Fact mul1fg : left_id onefg mulfg.
 Proof.
 move=> g; rewrite mulUfg' [RHS]monalgE.
-by apply/eq_bigr=> kg _; rewrite mul1r mul1m.
+by apply/eq_bigr=> k _; rewrite mul1r mul1m.
 Qed.
 
 Local Fact mulfg1 : right_id onefg mulfg.
@@ -800,8 +798,7 @@ Proof.
 move=> g1 g2 g; rewrite [in RHS](mulfgElwl (fsubsetUl _ (msupp g2))).
 rewrite (mulfgElwl (msuppD_le _ _)) (mulfgElwl (fsubsetUr (msupp g1) _)).
 rewrite -big_split /=; apply/eq_bigr=> k1 _.
-rewrite -big_split /=; apply/eq_bigr=> k2 _.
-by rewrite mcoeffD mulrDl monalgUD.
+by rewrite -big_split /=; apply/eq_bigr=> k2 _; rewrite mcoeffD mulrDl monalgUD.
 Qed.
 
 Local Fact mulfgDr : right_distributive mulfg +%R.
@@ -809,27 +806,18 @@ Proof.
 move=> g g1 g2; rewrite [in RHS](mulfgErwl (fsubsetUl _ (msupp g2))).
 rewrite (mulfgErwl (msuppD_le _ _)) (mulfgErwl (fsubsetUr (msupp g1) _)).
 rewrite -big_split /=; apply/eq_bigr => k1 _.
-rewrite -big_split /=; apply/eq_bigr => k2 _.
-by rewrite mcoeffD mulrDr monalgUD.
+by rewrite -big_split /=; apply/eq_bigr=> k2 _; rewrite mcoeffD mulrDr monalgUD.
 Qed.
-
-(* FIXME: the instance below is not declared as canonical, seemingly because  *)
-(* of the #[local] attribute?                                                 *)
-#[local] HB.instance Definition _ g :=
-  GRing.isNmodMorphism.Build _ _ (mulfg g) (mulfg0 g, mulfgDr g).
 
 Local Fact mulfgA : associative mulfg.
 Proof.
-move=> g1 g2 g3.
-(* FIXME: big_morph below should be replaced with raddf_sum once we fix the   *)
-(* instance above                                                             *)
-rewrite [RHS](big_morph (mulfg^~ _) (fun _ _ => mulfgDl _ _ _) (mul0fg _)).
-rewrite mulfgEl1; apply/eq_bigr=> k1 _.
-rewrite [LHS](big_morph (mulfg _) (fun _ _ => mulfgDr _ _ _) (mulfg0 _)).
-rewrite [RHS](big_morph (mulfg^~ _) (fun _ _ => mulfgDl _ _ _) (mul0fg _)).
-apply/eq_bigr=> k2 _.
-rewrite [LHS](big_morph (mulfg _) (fun _ _ => mulfgDr _ _ _) (mulfg0 _)).
-by rewrite mulfgEr1; apply/eq_bigr=> k3 _; rewrite !mulfgUU' mulrA mulmA.
+move=> g1 g2 g3; rewrite mulfgEl1 [mulfg g1 g2]mulfgEl.
+elim/big_rec2: _ => /=[|k1 g _ _ ->]; first by rewrite mul0fg.
+rewrite mulfgDl [mulfg g2 g3]mulfgEl; congr +%R.
+elim/big_rec2: _ => /=[|k2 {}g g' _ IH]; first by rewrite mulfg0 mul0fg.
+rewrite mulfgDl mulfgDr {g'}IH [in RHS]mulfgEr1; congr +%R.
+elim/big_rec2: _ => /=[|k3 _ {}g _ <-]; first by rewrite mulfg0.
+by rewrite mulfgDr !mulfgUU' mulrA mulmA.
 Qed.
 
 HB.instance Definition _ := GRing.Nmodule_isPzSemiRing.Build {malg R[K]}
@@ -877,9 +865,8 @@ Lemma mcoeffMlw (d1 d2 : {fset K}) g1 g2 k :
   (g1 * g2)@_k = \sum_(k1 <- d1) \sum_(k2 <- d2)
     (g1@_k1 * g2@_k2) *+ (k1 * k2 == k)%M.
 Proof.
-move=> le1 le2; rewrite (malgMEw le1 le2) raddf_sum /=.
-apply/eq_bigr=> k1 _; rewrite raddf_sum /=; apply/eq_bigr=> k2 _.
-by rewrite mcoeffsE.
+move=> le1 le2; rewrite (malgMEw le1 le2) raddf_sum /=; apply/eq_bigr=> k1 _.
+by rewrite raddf_sum /=; apply/eq_bigr=> k2 _; rewrite mcoeffU.
 Qed.
 
 Lemma mcoeffMrw (d1 d2 : {fset K}) g1 g2 k :
@@ -887,9 +874,6 @@ Lemma mcoeffMrw (d1 d2 : {fset K}) g1 g2 k :
   (g1 * g2)@_k = \sum_(k2 <- d2) \sum_(k1 <- d1)
     (g1@_k1 * g2@_k2) *+ (k1 * k2 == k)%M.
 Proof. by move=> le1 le2; rewrite (mcoeffMlw _ le1 le2) exchange_big. Qed.
-
-Lemma expUn x k n : << x *g k >> ^+ n = << x ^+ n *g expmn k n >>.
-Proof. by elim: n => // n IHn; rewrite exprS IHn mulfgUU exprS expmnS. Qed.
 
 Lemma mcoeffMl g1 g2 k :
   (g1 * g2)@_k = \sum_(k1 <- msupp g1) \sum_(k2 <- msupp g2)
@@ -901,14 +885,14 @@ Lemma mcoeffMr g1 g2 k :
     (g1@_k1 * g2@_k2) *+ (k1 * k2 == k)%M.
 Proof. exact: mcoeffMrw. Qed.
 
+Lemma expUn x k n : << x *g k >> ^+ n = << x ^+ n *g expmn k n >>.
+Proof. by elim: n => // n IHn; rewrite exprS IHn mulfgUU exprS expmnS. Qed.
+
 Lemma mcoeff1 k : 1@_k = (k == 1%M)%:R :> R.
 Proof. by rewrite mcoeffC. Qed.
 
 Lemma mcoeffCM c g k : (c%:MP * g)@_k = c * g@_k :> R.
-Proof.
-rewrite mulUfg [g in RHS]monalgE !raddf_sum /= mulr_sumr.
-by apply/eq_bigr=> k' _; rewrite mul1m !mcoeffU mulrnAr.
-Qed.
+Proof. by rewrite mul_malgC linearZ. Qed.
 
 Lemma msuppM_le_finType g1 g2 k :
   k \in msupp (g1 * g2) ->
@@ -960,11 +944,9 @@ Local Fact mcoeff1g_is_monoid_morphism :
   monoid_morphism (mcoeff 1%M : {malg R[K]} -> R).
 Proof.
 split=> [|g1 g2]; rewrite ?malgCK//.
-rewrite (mcoeffMlw 1 (fsubsetUr [fset 1%M] _) (fsubsetUr [fset 1%M] _)).
-rewrite (big_fsetD1 1%M)/= 1?(big_fsetD1 1%M) ?inE ?eqxx//= mul1m eqxx mulr1n.
-rewrite 2?big1_fset ?addr0// => i /[!inE]; first by rewrite mul1m; case: eqVneq.
-case: eqVneq => //= i_neq1; rewrite big1_fset => // j.
-by rewrite mulm_eq1 (negbTE i_neq1).
+rewrite mcoeffMl [g1 in RHS]monalgE [g2 in RHS]monalgE !raddf_sum mulr_suml/=.
+apply/eq_bigr=> k1 _; rewrite mulr_sumr; apply/eq_bigr=> k2 _ /=.
+by rewrite !mcoeffU mulm_eq1 mulrnAl mulrnAr -mulrnA mulnb andbC.
 Qed.
 
 HB.instance Definition _ :=
@@ -1162,12 +1144,6 @@ Section Linear.
 Context {K : monomType} {R S : pzSemiRingType}.
 Context (f : {rmorphism R -> S}) (h : K -> S).
 
-Lemma mmapZ (c : R) (g : {malg R[K]}) : (c *: g)^[f,h] = f c * g^[f,h].
-Proof.
-rewrite (mmapEw (msuppZ_le _ _)) mmapE big_distrr /=.
-by apply/eq_bigr=> k _; rewrite linearZ rmorphM /= mulrA.
-Qed.
-
 Local Fact mmap_is_linear : scalable_for (f \; *%R) (mmap f h).
 Proof.
 move=> /= c g; rewrite raddf_sum mulr_sumr/=.
@@ -1176,6 +1152,9 @@ Qed.
 
 HB.instance Definition _ :=
   GRing.isScalable.Build R {malg R[K]} S (f \; *%R) (mmap f h) mmap_is_linear.
+
+Lemma mmapZ (c : R) (g : {malg R[K]}) : (c *: g)^[f,h] = f c * g^[f,h].
+Proof. exact: linearZ. Qed.
 
 End Linear.
 
@@ -1251,8 +1230,7 @@ Lemma monalgOverU c k S :
   (<< c *g k >> \in monalgOver S) = (c == 0) || (c \in S).
 Proof.
 rewrite qualifE /= msuppU; have [->|nz_c] //= := eqVneq c 0.
-apply/allP/idP => [h|h x]; last by rewrite in_fset1=> /eqP->; rewrite mcoeffUU.
-by move: (h k); rewrite mcoeffUU in_fset1 eqxx; apply.
+by rewrite -fset_seq1/= andbT mcoeffUU.
 Qed.
 
 Lemma monalgOver0 S: 0 \is a monalgOver S.
@@ -1453,7 +1431,7 @@ Record cmonom : predArgType := CMonom { cmonom_val : {fsfun of _ : I => 0%N} }.
 
 Coercion cmonom_val : cmonom >-> fsfun.
 
-Fact cmonom_key : unit. Proof. by []. Qed.
+Definition cmonom_key : unit. Proof. by []. Qed.
 
 #[deprecated(since="multinomials 2.5.0", use=CMonom)]
 Definition cmonom_of_fsfun   k := locked_with k CMonom.
@@ -1586,10 +1564,7 @@ Proof. by elim: n => [|n IHn]; rewrite ?cm1// expmnS cmM IHn. Qed.
 
 Lemma cm_prod J (r : seq J) (F : J -> cmonom I) i :
   (\prod_(j <- r) F j)%M i = (\sum_(j <- r) F j i)%N.
-Proof.
-elim: r => [|j r IHr]; first by rewrite !big_nil cm1.
-by rewrite 2!big_cons cmM IHr.
-Qed.
+Proof. by elim/big_rec2: _ => /=[|? _ ? _ <-]; rewrite (cm1, cmM). Qed.
 
 Lemma mulcmK m : cancel (@mulm _ ^~ m) (@divcm _ ^~ m).
 Proof. by move=> m'; apply/eqP/cmP => i; rewrite divcmE mulcmE addnK. Qed.
@@ -1637,9 +1612,8 @@ Proof. by rewrite mdegE mdomU big_seq_fset1 cmUU. Qed.
 Fact mdegM : {morph mdeg: m1 m2 / (m1 * m2)%M >-> (m1 + m2)%N }.
 Proof.
 move=> m1 m2 /=; rewrite mdegE mdomD.
-rewrite
-  (mdegEw (fsubsetUl _ (finsupp m2)))
-  (mdegEw (fsubsetUr (finsupp m1) _)).
+rewrite (mdegEw (fsubsetUl _ (finsupp m2))).
+rewrite (mdegEw (fsubsetUr (finsupp m1) _)).
 by rewrite -big_split /=; apply/eq_bigr=> /= i _; rewrite cmM.
 Qed.
 
@@ -1773,7 +1747,7 @@ Record fmonom : predArgType := FMonom { fmonom_val : seq I }.
 
 Coercion fmonom_val : fmonom >-> seq.
 
-Fact fmonom_key : unit. Proof. by []. Qed.
+Definition fmonom_key : unit. Proof. by []. Qed.
 
 Definition fmonom_of_seq     k := locked_with k FMonom.
 Canonical  fmonom_unlockable k := [unlockable fun fmonom_of_seq k].
