@@ -1620,7 +1620,7 @@ Canonical mpolyX_unlockable m := [unlockable of (mpolyX m)].
 End MPolyVar.
 
 #[deprecated(since="multinomials 2.5.0", use=mnm1)]
-Abbreviation mX := mnm1.
+Abbreviation mX := mnm1 (only parsing).
 
 Notation "'X_[ R , m ]" := (@mpolyX _ R m).
 Notation "'X_[ m ]"     := (@mpolyX _ _ m).
