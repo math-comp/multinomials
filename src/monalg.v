@@ -70,13 +70,13 @@ Bind Scope type_scope with monomType.
 
 (* -------------------------------------------------------------------- *)
 #[deprecated(since="multinomials 2.6.0", use=onem)]
-Abbreviation mone := onem.
+Abbreviation mone := onem (only parsing).
 #[deprecated(since="multinomials 2.6.0", use=mulm)]
-Abbreviation mmul := mulm.
+Abbreviation mmul := mulm (only parsing).
 #[deprecated(since="multinomials 2.6.0", use=onem)]
-Abbreviation one := onem.
+Abbreviation one := onem (only parsing).
 #[deprecated(since="multinomials 2.6.0", use=mulm)]
-Abbreviation mul := mulm.
+Abbreviation mul := mulm (only parsing).
 
 Local Notation "1" := (@onem _) : monom_scope.
 Local Notation "*%M" := (@mulm _) : function_scope.
@@ -1449,7 +1449,7 @@ Notation "{ 'mpoly' R [ n ] }" := {malg R['X_{1..n}]} : type_scope.
 
 #[deprecated(since="multinomials 2.5.0", use=CMonom),
   warning="-deprecated-reference"]
-Abbreviation mkcmonom := (cmonom_of_fsfun cmonom_key).
+Abbreviation mkcmonom := (cmonom_of_fsfun cmonom_key) (only parsing).
 Notation "[ 'cmonom' E | i 'in' P ]" :=
   (CMonom [fsfun[cmonom_key] i in P%fset => E%N | 0%N]) : monom_scope.
 Notation "[ 'cmonom' E | i : P ]" :=
@@ -1815,7 +1815,7 @@ HB.instance Definition _ := Choice_isMonomialDef.Build (fmonom I)
 End FmonomCanonicals.
 
 #[deprecated(since="multinomials 2.6.0", use=ufm)]
-Abbreviation fmu := ufm.
+Abbreviation fmu := ufm (only parsing).
 
 HB.instance Definition _ (I : countType) := [Countable of fmonom I by <:].
 
