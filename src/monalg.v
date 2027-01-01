@@ -1063,6 +1063,8 @@ HB.instance Definition _ (K : monomType) (R : comNzSemiRingType) :=
   GRing.NzSemiRing.on {malg R[K]}.
 HB.instance Definition _ (K : conomType) (R : comNzSemiRingType) :=
   GRing.NzSemiRing.on {malg R[K]}.
+HB.instance Definition _ (K : choiceType) (R : pzRingType) :=
+  GRing.LSemiModule.on {malg R[K]}.
 HB.instance Definition _ (K : monomType) (R : pzRingType) :=
   GRing.PzSemiRing.on {malg R[K]}.
 HB.instance Definition _ (K : monomType) (R : nzRingType) :=
